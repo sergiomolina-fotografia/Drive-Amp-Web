@@ -385,12 +385,32 @@
   }
   .vol span { min-width: 30px; }
   
-  #driveWin, #searchWin, #configWin {
+  #driveWin, #searchWin, #configWin, #eqWin {
     transition: all 0.2s ease;
   }
-  #driveWin.collapsed, #searchWin.collapsed, #configWin.collapsed, #netWin.collapsed, #favWin.collapsed {
+  #driveWin.collapsed, #searchWin.collapsed, #configWin.collapsed, #netWin.collapsed, #favWin.collapsed, #eqWin.collapsed {
     display: none;
   }
+  .title.eq-title { background: linear-gradient(180deg, #274574, #14223b); cursor: pointer; }
+  .eq-btn.open { background: #142a14; border-color: #000; border-right-color: var(--green); border-bottom-color: var(--green); color: var(--green); }
+  .eq-top { display: flex; align-items: center; gap: 6px; }
+  .eq-curve { flex: 1; height: 34px; background: #000; border: 1px solid var(--dark); border-right-color: var(--light); border-bottom-color: var(--light); }
+  .eq-bands { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; background: #080b10; border: 1px solid var(--dark); border-right-color: var(--light); border-bottom-color: var(--light); padding: 6px 4px; }
+  .eq-band { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .eq-db { font-family: var(--mono); font-size: 11px; color: var(--green); min-height: 14px; }
+  .eq-slider-wrap { height: 86px; width: 24px; display: flex; align-items: center; justify-content: center; }
+  .eq-slider { -webkit-appearance: none; appearance: none; width: 80px; height: 8px; transform: rotate(-90deg); background: #000; border: 1px solid var(--light); outline: none; cursor: pointer; }
+  .eq-slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; background: linear-gradient(180deg, #6d7690, #353c4e); border: 1px solid #9aa4bf; border-right-color: #000; border-bottom-color: #000; cursor: pointer; }
+  .eq-freq { font-family: var(--mono); font-size: 11px; color: #cfd8dc; font-weight: bold; }
+  .eq-presets { display: flex; flex-wrap: wrap; gap: 3px; }
+  .eq-preset-btn { height: 20px; padding: 0 6px; font-size: 9px; font-family: var(--mono); font-weight: bold; }
+  .eq-preset-btn.act { background: #142a14; border-color: var(--green); color: var(--green); }
+  .search-nav-bar { display: flex; align-items: center; gap: 4px; padding: 4px; background: #0c1422; border: 1px solid #1f3352; font-family: var(--mono); font-size: 12px; color: #8bbaff; }
+  .search-nav-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .fav-subhdr { font-family: var(--mono); font-size: 12px; color: #ffd24a; margin-top: 4px; display: flex; align-items: center; justify-content: space-between; }
+  li.t .fav-star { width: 18px; height: 18px; padding: 0; background: transparent; border: 0; color: var(--dim); font-size: 12px; }
+  li.t .fav-star.on { color: #ffd24a; }
+  .body.minimized { display: none; }
   .drive-input-box {
     width: 100%;
     min-height: 58px;
@@ -814,10 +834,10 @@
 <div class="title">
 <span class="grip"></span>DRIVE-AMP<span class="grip"></span>
 <button aria-label="Configurar servidor de Drive" class="cfg-btn" id="cfgToggle" title="Servidor de Drive">⚙ CFG</button>
-<button aria-label="Minimizar" class="win-btn">_</button>
-<button aria-label="Cerrar" class="win-btn close">✕</button>
+<button aria-label="Minimizar" class="win-btn" id="mainMinBtn" title="Minimizar/Expandir">_</button>
+<button aria-label="Cerrar" class="win-btn close" id="mainCloseBtn" title="Detener">✕</button>
 </div>
-<div class="body">
+<div class="body" id="mainWinBody">
 <div class="lcd">
 <div class="top">
 <div class="timebox">
@@ -858,8 +878,15 @@
 <button aria-expanded="false" class="drive-search-btn net-btn" id="netToggle" title="Agregar enlaces directos de otros servidores (http/https, M3U, PLS)">
   ABRIR RED <span class="search-mark">🔗</span>
 </button>
+<div class="tr">
+<button aria-expanded="false" class="drive-search-btn eq-btn" id="eqToggle" title="Ecualizador gráfico de 8 bandas">
+  ECUALIZADOR <span class="search-mark">🎚</span>
+</button>
 <button aria-expanded="false" class="drive-search-btn fav-btn" id="favToggle" title="Guardar la lista actual y ver tus listas favoritas">
   FAVORITOS <span class="search-mark">★</span>
+</button>
+<button class="drive-search-btn fav-btn" id="scanFavBtn" title="Escanear una carpeta local y guardar sus subcarpetas en Favoritos">
+  ESCANEAR <span class="search-mark">📂★</span>
 </button>
 </div>
 </div>
@@ -868,6 +895,24 @@
 <input aria-label="Volumen" id="vol" max="1" min="0" step="0.01" type="range" value="0.8"/>
 <span id="volv">80%</span>
 </div>
+</div>
+</section>
+<!-- SOLAPA PLEGABLE: ECUALIZADOR GRÁFICO 8 BANDAS -->
+<section aria-label="Ecualizador gráfico" class="win collapsed" id="eqWin">
+<div class="title eq-title" id="eqTitleBar" title="Clic para plegar/desplegar">
+<span>🎚</span>
+<span>ECUALIZADOR GRÁFICO (8 BANDAS)</span>
+<span class="grip"></span>
+<button aria-label="Plegar" class="win-btn" id="eqMinBtn">+</button>
+</div>
+<div class="body">
+<div class="eq-top">
+<button class="wide" id="eqEnableBtn">● ON</button>
+<canvas class="eq-curve" height="34" id="eqCurve" width="220"></canvas>
+<button class="wide" id="eqResetBtn">PLANO</button>
+</div>
+<div class="eq-bands" id="eqBands"></div>
+<div class="eq-presets" id="eqPresets"></div>
 </div>
 </section>
 <!-- SOLAPA PLEGABLE: SERVIDOR DE DRIVE -->
@@ -880,12 +925,12 @@
 </div>
 <div class="body">
 <div class="cfg-desc">
-  Google Drive no deja reproducir audio directamente desde otras páginas. Esta página usa un servidor (Floot) que lee las carpetas, hace la búsqueda y pasa el audio. Solo cambiá la dirección si tenés otro servidor con los mismos endpoints: <b style="color:#00ff41">/_api/drive/resolve</b>, <b style="color:#00ff41">/_api/drive/search</b> y <b style="color:#00ff41">/_api/drive/stream</b>.
+  Por defecto usa el backend autónomo de este sitio (sin API Key requerida). Solo cambiá la dirección si querés usar otro servidor compatible con: <b style="color:#00ff41">/_api/drive/resolve</b>, <b style="color:#00ff41">/_api/drive/search</b> y <b style="color:#00ff41">/_api/drive/stream</b>.
 </div>
 <div class="cfg-row">
 <label for="cfgApiBase">DIRECCIÓN DEL SERVIDOR:</label>
 <div style="display:flex; gap:4px;">
-<input class="cfg-input" id="cfgApiBase" placeholder="https://driveamp.floot.app" type="text"/>
+<input class="cfg-input" id="cfgApiBase" placeholder="https://drive-amp-three.vercel.app" type="text"/>
 <button class="btn-cfg-test" id="cfgTestBtn">[PROBAR]</button>
 </div>
 </div>
@@ -906,6 +951,12 @@
 <button class="btn-search" id="driveSearchBtn">[ BUSCAR ]</button>
 </div>
 <div class="drive-status" id="searchStatus" style="color:#72a9ff;">Escribí un tema y buscá. Cada búsqueda tarda unos segundos.</div>
+<div class="search-nav-bar" id="searchNavBar" style="display:none;">
+<button class="wide" id="searchBackBtn">⬅ VOLVER</button>
+<span class="search-nav-title" id="searchNavTitle"></span>
+<button class="btn-add-result" id="searchFolderAddAll">+ TODAS</button>
+<button class="btn-open-drive" id="searchFolderSaveFav" style="color:#ffd24a;border-color:#ffd24a;">★</button>
+</div>
 <ul class="search-results-box" id="searchResults" style="display:none;"></ul>
 </div>
 </section>
@@ -924,7 +975,12 @@
 </div>
 <div class="drive-status" id="favStatus" style="color:#ffd24a;">Se guardan las pistas de Drive y los enlaces de red de la lista actual.</div>
 <div class="fav-list" id="favList"></div>
-<div class="cfg-desc" style="font-size:12px; line-height:1.35;">Tus favoritos quedan guardados en este navegador y este dispositivo. Los archivos locales no se guardan en favoritos (solo Drive y enlaces de red).</div>
+<div class="fav-subhdr">
+<span>★ PISTAS FAVORITAS</span>
+<button class="wide" id="favTracksAddAll">+ TODAS</button>
+</div>
+<div class="fav-list" id="favTracksList" style="max-height:140px;"></div>
+<div class="cfg-desc" style="font-size:12px; line-height:1.35;">Tus listas y pistas favoritas quedan guardadas en este navegador (incluyendo carpetas escaneadas localmente en IndexedDB).</div>
 </div>
 </section>
 <!-- SOLAPA PLEGABLE: ENLACES DIRECTOS DE RED -->
@@ -988,6 +1044,7 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
 </section>
 <input accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg,.opus,.aac" hidden="" id="fileIn" multiple="" type="file"/>
 <input hidden="" id="dirIn" multiple="" type="file" webkitdirectory=""/>
+<input hidden="" id="scanDirIn" multiple="" type="file" webkitdirectory=""/>
 </div>
 <script>
 (() => {
@@ -1019,31 +1076,37 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
     let dbp = null;
     const open = () => dbp || (dbp = new Promise((res, rej) => {
       try {
-        const r = indexedDB.open("amp-offline", 2);
+        const r = indexedDB.open("amp-offline", 3);
         r.onupgradeneeded = () => {
           if (!r.result.objectStoreNames.contains("tracks")) {
             r.result.createObjectStore("tracks", { keyPath: "id" });
+          }
+          if (!r.result.objectStoreNames.contains("favBlobs")) {
+            r.result.createObjectStore("favBlobs", { keyPath: "key" });
           }
         };
         r.onsuccess = () => res(r.result);
         r.onerror = () => rej(r.error);
       } catch (e) { rej(e); }
     }));
-    const tx = async (mode, fn) => {
+    const tx = async (storeName, mode, fn) => {
       const db = await open();
       return new Promise((res, rej) => {
-        const t = db.transaction("tracks", mode);
-        const req = fn(t.objectStore("tracks"));
+        const t = db.transaction(storeName, mode);
+        const req = fn(t.objectStore(storeName));
         t.oncomplete = () => res(req && req.result);
         t.onerror = () => rej(t.error);
         t.onabort = () => rej(t.error);
       });
     };
     return {
-      all: () => tx("readonly", (s) => s.getAll()),
-      put: (rec) => tx("readwrite", (s) => s.put(rec)),
-      del: (id) => tx("readwrite", (s) => s.delete(id)),
-      clear: () => tx("readwrite", (s) => s.clear()),
+      all: () => tx("tracks", "readonly", (s) => s.getAll()),
+      put: (rec) => tx("tracks", "readwrite", (s) => s.put(rec)),
+      del: (id) => tx("tracks", "readwrite", (s) => s.delete(id)),
+      clear: () => tx("tracks", "readwrite", (s) => s.clear()),
+      putBlob: (key, blob) => tx("favBlobs", "readwrite", (s) => s.put({ key, blob })),
+      getBlob: (key) => tx("favBlobs", "readonly", (s) => s.get(key)).then((r) => r && r.blob ? r.blob : null),
+      delBlob: (key) => tx("favBlobs", "readwrite", (s) => s.delete(key)),
     };
   })();
 
@@ -1163,9 +1226,6 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
           }
           continue;
         }
-        if (/\.m3u8$/.test(path) && !audioNet.canPlayType("application/vnd.apple.mpegurl")) {
-          problems.push("Los streams HLS (.m3u8) no los soporta este navegador."); continue;
-        }
         if (known.has(u.href)) { dup++; continue; }
         known.add(u.href);
         addNetTrack(u.href); added++;
@@ -1186,10 +1246,13 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
   $("netAddBtn").onclick = processNetInput;
   $("netClearBtn").onclick = () => { netInput.value = ""; setNetMsg("Pegá enlaces directos a archivos de audio."); };
 
-  /* ---------- Favoritos (guardados en este navegador) ---------- */
-  const favWin = $("favWin"), favToggle = $("favToggle"), favName = $("favName"), favStatus = $("favStatus"), favListEl = $("favList");
+  /* ---------- Favoritos (listas guardadas + pistas favoritas + escaneo local) ---------- */
+  const favWin = $("favWin"), favToggle = $("favToggle"), favName = $("favName"), favStatus = $("favStatus"), favListEl = $("favList"), favTracksListEl = $("favTracksList");
   const setFavMsg = (m, c) => { favStatus.textContent = m; favStatus.style.color = c || "#ffd24a"; };
   const getFavs = () => { const v = store.get("favs", []); return Array.isArray(v) ? v.filter((f) => f && typeof f.name === "string" && Array.isArray(f.items)) : []; };
+  const getFavTracks = () => { const v = store.get("favTracks", []); return Array.isArray(v) ? v.filter((t) => t && t.key && t.name) : []; };
+  const trackFavKey = (t) => t.isNet ? ("n:" + t.url) : t.isDrive ? ("d:" + t.driveId) : ("l:" + (t.localKey || t.name));
+
   function toggleFavPanel(force) {
     const open = force === undefined ? favWin.classList.contains("collapsed") : force;
     favWin.classList.toggle("collapsed", !open);
@@ -1197,51 +1260,124 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
     favToggle.setAttribute("aria-expanded", String(open));
     $("favMinBtn").textContent = open ? "−" : "+";
     store.set("favPanelOpen", open);
-    if (open) renderFavs();
+    if (open) { renderFavs(); renderFavTracks(); }
   }
   favToggle.onclick = () => toggleFavPanel();
   $("favTitleBar").onclick = (e) => { if (e.target.tagName !== "BUTTON") toggleFavPanel(); };
   $("favMinBtn").onclick = (e) => { e.stopPropagation(); toggleFavPanel(); };
   $("favSave").onclick = () => { toggleFavPanel(true); favWin.scrollIntoView({ block: "nearest" }); setTimeout(() => favName.focus(), 60); };
 
-  function currentSavable() {
-    return tracks.filter((x) => (x.isDrive && x.driveId) || (x.isNet && /^https?:/i.test(x.url || ""))).map((x) =>
-      x.isNet ? { k: "n", url: x.url, name: x.name } : { k: "d", id: x.driveId, name: x.name });
+  async function serializeTracksForFav(listId, listTracks) {
+    const items = [];
+    for (let i = 0; i < listTracks.length; i++) {
+      const x = listTracks[i];
+      if (x.isNet && /^https?:/i.test(x.url || "")) {
+        items.push({ k: "n", url: x.url, name: x.name });
+      } else if (x.isDrive && x.driveId) {
+        items.push({ k: "d", id: x.driveId, name: x.name });
+      } else if (x.blob) {
+        const blobKey = x.localKey || `loc_${listId}_${i}_${x.name}`;
+        await DB.putBlob(blobKey, x.blob).catch(() => {});
+        items.push({ k: "l", key: blobKey, name: x.name });
+      } else if (x.localKey) {
+        items.push({ k: "l", key: x.localKey, name: x.name });
+      }
+    }
+    return items;
   }
-  function saveFav() {
-    const items = currentSavable();
-    const skipped = tracks.length - items.length;
-    if (!items.length) { setFavMsg(tracks.length ? "Solo hay archivos locales: no se pueden guardar en favoritos." : "La lista está vacía.", "var(--orange)"); return; }
-    const name = (favName.value || "").trim() || ("Lista " + new Date().toLocaleDateString());
+
+  async function saveNamedList(rawName, listTracks, silent = false) {
+    if (!listTracks.length) { if (!silent) setFavMsg("La lista está vacía.", "var(--orange)"); return null; }
+    const name = (rawName || "").trim() || ("Lista " + new Date().toLocaleDateString());
     const favs = getFavs();
     const same = favs.findIndex((f) => f.name.toLowerCase() === name.toLowerCase());
-    const rec = { id: same >= 0 ? favs[same].id : Date.now(), name, items, ts: Date.now() };
+    const id = same >= 0 ? favs[same].id : (Date.now() + "_" + Math.floor(Math.random() * 1000));
+    const items = await serializeTracksForFav(id, listTracks);
+    if (!items.length) { if (!silent) setFavMsg("No hay pistas guardables en esa lista.", "var(--orange)"); return null; }
+    const rec = { id, name, items, ts: Date.now() };
     if (same >= 0) favs[same] = rec; else favs.unshift(rec);
     store.set("favs", favs);
-    favName.value = "";
     renderFavs();
-    setFavMsg("★ \"" + name + "\" guardada (" + items.length + " pistas)" + (same >= 0 ? " — reemplazó a la anterior con ese nombre" : "") + (skipped ? ". " + skipped + " archivo(s) local(es) no se guardaron." : "."), "var(--green)");
+    if (!silent) {
+      setFavMsg("★ \"" + name + "\" guardada (" + items.length + " pistas)" + (same >= 0 ? " — actualizada" : "") + ".", "var(--green)");
+    }
+    return rec;
   }
-  function loadFav(f, append) {
-    if (!append) clearAll();
-    const known = new Set(tracks.map((x) => (x.isNet ? "n:" + x.url : x.isDrive ? "d:" + x.driveId : "")));
+
+  function saveFav() {
+    saveNamedList(favName.value, tracks).then((rec) => { if (rec) favName.value = ""; });
+  }
+
+  async function toggleTrackFav(t) {
+    const k = trackFavKey(t);
+    let favs = getFavTracks();
+    const idx = favs.findIndex((x) => x.key === k);
+    if (idx >= 0) {
+      favs.splice(idx, 1);
+      setFavMsg("☆ Quitada de Pistas Favoritas: \"" + t.name + "\"");
+    } else {
+      let rec;
+      if (t.isNet) rec = { key: k, k: "n", url: t.url, name: t.name };
+      else if (t.isDrive) rec = { key: k, k: "d", id: t.driveId, name: t.name };
+      else if (t.blob) {
+        const blobKey = t.localKey || ("fav_" + Date.now() + "_" + t.name);
+        t.localKey = blobKey;
+        await DB.putBlob(blobKey, t.blob).catch(() => {});
+        rec = { key: "l:" + blobKey, k: "l", blobKey, name: t.name };
+      }
+      if (rec) { favs.unshift(rec); setFavMsg("★ Agregada a Pistas Favoritas: \"" + t.name + "\"", "var(--green)"); }
+    }
+    store.set("favTracks", favs);
+    render();
+    renderFavTracks();
+  }
+
+  async function trackFromFavRecord(it) {
+    if (!it) return null;
+    if (it.k === "d" && typeof it.id === "string" && /^[\w-]{10,}$/.test(it.id)) {
+      return { id: ++uid, name: String(it.name || "Pista de Drive"), url: "", dur: undefined, blob: null, isDrive: true, driveId: it.id };
+    }
+    if (it.k === "n" && /^https?:\/\//i.test(it.url || "")) {
+      return { id: ++uid, name: String(it.name || it.url).slice(0, 200), url: it.url, dur: undefined, blob: null, isDrive: false, isNet: true };
+    }
+    if (it.k === "l" && (it.key || it.blobKey)) {
+      const bKey = it.blobKey || it.key;
+      const blob = await DB.getBlob(bKey).catch(() => null);
+      if (!blob) return null;
+      return { id: ++uid, name: String(it.name || "Audio Local"), url: URL.createObjectURL(blob), dur: undefined, blob, isDrive: false, isNet: false, localKey: bKey };
+    }
+    return null;
+  }
+
+  async function loadFav(f, append, autoplay = true) {
+    if (!append) {
+      clearAll();
+      store.set("curListId", f.id);
+    }
+    const known = new Set(tracks.map((x) => trackFavKey(x)));
     let n = 0;
     for (const it of f.items) {
-      let tr = null;
-      if (it && it.k === "d" && typeof it.id === "string" && /^[\w-]{10,}$/.test(it.id)) {
-        if (known.has("d:" + it.id)) continue;
-        tr = { id: ++uid, name: String(it.name || "Pista de Drive"), url: "", dur: undefined, blob: null, isDrive: true, driveId: it.id };
-      } else if (it && it.k === "n" && /^https?:\/\//i.test(it.url || "")) {
-        if (known.has("n:" + it.url)) continue;
-        tr = { id: ++uid, name: String(it.name || it.url).slice(0, 200), url: it.url, dur: undefined, blob: null, isDrive: false, isNet: true };
-      }
+      const tr = await trackFromFavRecord(it);
       if (!tr) continue;
+      const k = trackFavKey(tr);
+      if (known.has(k)) continue;
+      known.add(k);
       tracks.push(tr); persist(tr); n++;
     }
     render();
-    if (n && cur === -1) select(0, true);
+    if (n && cur === -1) select(0, autoplay);
     setFavMsg("▶ \"" + f.name + "\": " + n + " pista(s) " + (append ? "agregadas." : "cargadas."), "var(--green)");
   }
+
+  function getNextSavedList() {
+    const lists = getFavs().filter((l) => l.items && l.items.length > 0);
+    if (!lists.length) return null;
+    const curId = store.get("curListId", null);
+    const curIdx = lists.findIndex((l) => l.id === curId);
+    const nextIdx = curIdx >= 0 ? (curIdx + 1) % lists.length : 0;
+    return lists[nextIdx];
+  }
+
   function renderFavs() {
     const favs = getFavs();
     favListEl.innerHTML = "";
@@ -1253,15 +1389,100 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
       const b1 = document.createElement("button"); b1.textContent = "▶ CARGAR"; b1.className = "btn-accent"; b1.title = "Reemplaza la lista actual";
       const b2 = document.createElement("button"); b2.textContent = "+ AGREGAR"; b2.title = "Suma estas pistas a la lista actual";
       const b3 = document.createElement("button"); b3.textContent = "✕"; b3.title = "Borrar favorito"; b3.setAttribute("aria-label", "Borrar " + f.name);
-      b1.onclick = () => loadFav(f, false);
-      b2.onclick = () => loadFav(f, true);
-      b3.onclick = () => { store.set("favs", getFavs().filter((x) => x.id !== f.id)); renderFavs(); setFavMsg("Favorito \"" + f.name + "\" borrado."); };
+      b1.onclick = () => loadFav(f, false, true);
+      b2.onclick = () => loadFav(f, true, false);
+      b3.onclick = () => {
+        store.set("favs", getFavs().filter((x) => x.id !== f.id));
+        if (store.get("curListId", null) === f.id) store.set("curListId", null);
+        renderFavs();
+        setFavMsg("Favorito \"" + f.name + "\" borrado.");
+      };
       row.append(nm, c, b1, b2, b3); favListEl.appendChild(row);
     });
   }
+
+  function renderFavTracks() {
+    const favTracks = getFavTracks();
+    favTracksListEl.innerHTML = "";
+    if (!favTracks.length) {
+      const d = document.createElement("div"); d.className = "fav-empty"; d.textContent = "— Tocá ☆ en cualquier pista para guardarla acá —";
+      favTracksListEl.appendChild(d); return;
+    }
+    favTracks.forEach((ft) => {
+      const row = document.createElement("div"); row.className = "fav-item";
+      const nm = document.createElement("span"); nm.className = "fn"; nm.textContent = "♪ " + ft.name; nm.title = ft.name;
+      const bPlay = document.createElement("button"); bPlay.textContent = "▶"; bPlay.className = "btn-accent";
+      const bAdd = document.createElement("button"); bAdd.textContent = "+";
+      const bDel = document.createElement("button"); bDel.textContent = "✕";
+      bPlay.onclick = async () => {
+        const existing = tracks.findIndex((x) => trackFavKey(x) === ft.key);
+        if (existing >= 0) { select(existing, true); return; }
+        const tr = await trackFromFavRecord(ft);
+        if (tr) { tracks.push(tr); persist(tr); render(); select(tracks.length - 1, true); }
+      };
+      bAdd.onclick = async () => {
+        if (tracks.some((x) => trackFavKey(x) === ft.key)) return;
+        const tr = await trackFromFavRecord(ft);
+        if (tr) { tracks.push(tr); persist(tr); render(); }
+      };
+      bDel.onclick = () => {
+        store.set("favTracks", getFavTracks().filter((x) => x.key !== ft.key));
+        render(); renderFavTracks();
+      };
+      row.append(nm, bPlay, bAdd, bDel); favTracksListEl.appendChild(row);
+    });
+  }
+
+  $("favTracksAddAll").onclick = async () => {
+    const favTracks = getFavTracks();
+    const known = new Set(tracks.map((x) => trackFavKey(x)));
+    let added = 0;
+    for (const ft of favTracks) {
+      if (known.has(ft.key)) continue;
+      const tr = await trackFromFavRecord(ft);
+      if (tr) { known.add(ft.key); tracks.push(tr); persist(tr); added++; }
+    }
+    render();
+    if (added && cur === -1) select(0, false);
+    setFavMsg("★ " + added + " pista(s) favorita(s) agregadas.", "var(--green)");
+  };
+
+  $("scanFavBtn").onclick = () => $("scanDirIn").click();
+  $("scanDirIn").onchange = async (e) => {
+    const files = [...(e.target.files || [])].filter((f) => f.type.startsWith("audio/") || AUDIO_RE.test(f.name));
+    e.target.value = "";
+    if (!files.length) { setFavMsg("No se encontraron audios en la carpeta seleccionada.", "var(--orange)"); toggleFavPanel(true); return; }
+    toggleFavPanel(true);
+    setFavMsg("Escaneando subcarpetas (" + files.length + " audios)…", "var(--orange)");
+    const groups = new Map();
+    files.sort((a, b) => (a.webkitRelativePath || a.name).localeCompare(b.webkitRelativePath || b.name, undefined, { numeric: true }));
+    for (const f of files) {
+      const rel = f.webkitRelativePath || f.name;
+      const parts = rel.split("/").filter(Boolean);
+      const folderName = parts.length >= 2 ? parts[parts.length - 2] : "Carpeta Local";
+      if (!groups.has(folderName)) groups.set(folderName, []);
+      groups.get(folderName).push({
+        id: ++uid,
+        name: f.name.replace(AUDIO_RE, ""),
+        url: URL.createObjectURL(f),
+        dur: undefined,
+        blob: f,
+        isDrive: false,
+        isNet: false
+      });
+    }
+    let count = 0;
+    for (const [folderName, listTracks] of groups.entries()) {
+      const rec = await saveNamedList(folderName, listTracks, true);
+      if (rec) count++;
+    }
+    setFavMsg("★ Se guardaron " + count + " listas (" + files.length + " pistas) en Favoritos.", "var(--green)");
+  };
+
   $("favSaveBtn").onclick = saveFav;
   favName.onkeydown = (e) => { if (e.key === "Enter") saveFav(); };
   renderFavs();
+  renderFavTracks();
 
   function toggleConfigPanel() {
     const isCollapsed = configWin.classList.toggle("collapsed");
@@ -1273,12 +1494,15 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
   $("configTitleBar").onclick = (e) => { if (e.target.tagName !== "BUTTON") toggleConfigPanel(); };
   $("configMinBtn").onclick = (e) => { e.stopPropagation(); toggleConfigPanel(); };
 
-  /* ---------- Servidor de Drive (Vercel) ---------- */
-  const DEFAULT_API = "https://drive-amp-three.vercel.app";
+  /* ---------- Servidor de Drive (Vercel / mismo origen) ---------- */
+  const DEFAULT_API = (location.protocol.startsWith("http") && !location.hostname.endsWith("github.io"))
+    ? location.origin
+    : "https://drive-amp-three.vercel.app";
 
   function getApiBase() {
-    const v = String(store.get("serverUrl", DEFAULT_API) || "").trim().replace(/\/+$/, "");
-    return /^https?:\/\/[^\s]+$/i.test(v) ? v : DEFAULT_API;
+    const raw = String(store.get("serverUrl", DEFAULT_API) || "").trim().replace(/\/+$/, "");
+    if (!raw || /floot\.app/i.test(raw)) return DEFAULT_API;
+    return /^https?:\/\/[^\s]+$/i.test(raw) ? raw : DEFAULT_API;
   }
 
   function loadConfig() {
@@ -1403,13 +1627,139 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
     setDriveMsg("Área de enlaces limpia.");
   };
 
-  /* ---------- Buscador de carpetas públicas de Drive ---------- */
+  /* ---------- Buscador de carpetas públicas de Drive (con exploración de subcarpetas) ---------- */
   const setSearchMsg = (text, color) => {
     searchStatus.textContent = text;
     searchStatus.style.color = color;
   };
+  let lastSearchResults = [];
+  let folderStack = [];
+
+  async function openDriveFolder(folderUrl, fallbackTitle) {
+    setSearchMsg('Abriendo carpeta "' + fallbackTitle + '"…', "var(--orange)");
+    try {
+      const data = await callApi("resolve", { links: [folderUrl], browse: true }, 30000);
+      const level = {
+        title: data.title || fallbackTitle,
+        url: folderUrl,
+        folders: Array.isArray(data.folders) ? data.folders : [],
+        tracks: Array.isArray(data.tracks) ? data.tracks : [],
+      };
+      if (!level.folders.length && !level.tracks.length) {
+        setSearchMsg('⚠️ La carpeta "' + level.title + '" está vacía o sin audios.', "var(--orange)");
+        return;
+      }
+      folderStack.push(level);
+      renderBrowseLevel();
+    } catch (e) {
+      setSearchMsg(e.message, "#ff4a3d");
+    }
+  }
+
+  function renderBrowseLevel() {
+    const navBar = $("searchNavBar");
+    if (!folderStack.length) {
+      navBar.style.display = "none";
+      renderSearchResults(lastSearchResults, driveSearchInput.value.trim());
+      return;
+    }
+    const level = folderStack[folderStack.length - 1];
+    navBar.style.display = "flex";
+    $("searchNavTitle").textContent = "📂 " + level.title + " (" + level.folders.length + " sub, " + level.tracks.length + " pistas)";
+    setSearchMsg("📂 Dentro de \"" + level.title + "\".", "var(--green)");
+    searchResults.innerHTML = "";
+    searchResults.style.display = "block";
+
+    level.folders.forEach((sf) => {
+      const li = document.createElement("li"); li.className = "search-item";
+      const info = document.createElement("div"); info.className = "search-item-info";
+      const ttl = document.createElement("div"); ttl.className = "search-item-title"; ttl.textContent = "📁 " + sf.title; ttl.style.color = "#8bbaff";
+      info.appendChild(ttl);
+      const btns = document.createElement("div"); btns.style.display = "flex"; btns.style.gap = "4px";
+      const bOpen = document.createElement("button"); bOpen.className = "btn-open-drive"; bOpen.textContent = "📂 ABRIR";
+      bOpen.onclick = () => openDriveFolder(sf.url, sf.title);
+      const bAdd = document.createElement("button"); bAdd.className = "btn-add-result"; bAdd.textContent = "+ CARGAR";
+      bAdd.onclick = async () => {
+        bAdd.disabled = true; bAdd.textContent = "CARGANDO...";
+        try {
+          const r = await resolveAndAdd([sf.url]);
+          if (r.added.length) { render(); if (cur === -1) select(tracks.indexOf(r.added[0]), true); bAdd.textContent = "✔ " + r.added.length; }
+          else bAdd.textContent = r.found ? "YA ESTÁ" : "SIN AUDIO";
+        } catch (e) { bAdd.textContent = "+ CARGAR"; bAdd.disabled = false; setSearchMsg(e.message, "#ff4a3d"); }
+      };
+      btns.append(bOpen, bAdd);
+      li.append(info, btns);
+      searchResults.appendChild(li);
+    });
+
+    level.tracks.forEach((trItem) => {
+      const li = document.createElement("li"); li.className = "search-item";
+      const info = document.createElement("div"); info.className = "search-item-info";
+      const ttl = document.createElement("div"); ttl.className = "search-item-title"; ttl.textContent = "♪ " + trItem.title;
+      info.appendChild(ttl);
+      const btns = document.createElement("div"); btns.style.display = "flex"; btns.style.gap = "4px";
+      const bPlay = document.createElement("button"); bPlay.className = "btn-open-drive"; bPlay.textContent = "▶";
+      bPlay.onclick = () => {
+        let idx = tracks.findIndex((x) => x.isDrive && x.driveId === trItem.id);
+        if (idx < 0) {
+          const tr = { id: ++uid, name: trItem.title, url: "", dur: undefined, blob: null, isDrive: true, driveId: trItem.id };
+          tracks.push(tr); persist(tr); idx = tracks.length - 1; render();
+        }
+        select(idx, true);
+      };
+      const bAdd = document.createElement("button"); bAdd.className = "btn-add-result"; bAdd.textContent = "+";
+      bAdd.onclick = () => {
+        if (tracks.some((x) => x.isDrive && x.driveId === trItem.id)) return;
+        const tr = { id: ++uid, name: trItem.title, url: "", dur: undefined, blob: null, isDrive: true, driveId: trItem.id };
+        tracks.push(tr); persist(tr); render();
+        bAdd.textContent = "✔";
+      };
+      btns.append(bPlay, bAdd);
+      li.append(info, btns);
+      searchResults.appendChild(li);
+    });
+  }
+
+  $("searchBackBtn").onclick = () => { folderStack.pop(); renderBrowseLevel(); };
+  $("searchFolderAddAll").onclick = async () => {
+    const level = folderStack[folderStack.length - 1];
+    if (!level) return;
+    if (level.tracks.length) {
+      const known = new Set(tracks.filter((x) => x.isDrive).map((x) => x.driveId));
+      let added = 0;
+      for (const it of level.tracks) {
+        if (known.has(it.id)) continue;
+        known.add(it.id);
+        const tr = { id: ++uid, name: it.title, url: "", dur: undefined, blob: null, isDrive: true, driveId: it.id };
+        tracks.push(tr); persist(tr); added++;
+      }
+      render();
+      if (added && cur === -1) select(tracks.length - added, true);
+      setSearchMsg("✔ " + added + " pista(s) agregadas.", "var(--green)");
+    } else {
+      const r = await resolveAndAdd([level.url]);
+      render();
+      if (r.added.length && cur === -1) select(tracks.indexOf(r.added[0]), true);
+      setSearchMsg("✔ " + r.added.length + " pista(s) agregadas.", "var(--green)");
+    }
+  };
+  $("searchFolderSaveFav").onclick = async () => {
+    const level = folderStack[folderStack.length - 1];
+    if (!level) return;
+    let items = level.tracks.map((it) => ({ id: ++uid, name: it.title, url: "", dur: undefined, blob: null, isDrive: true, driveId: it.id }));
+    if (!items.length) {
+      const data = await callApi("resolve", { links: [level.url] }, 30000);
+      items = (data.tracks || []).map((it) => ({ id: ++uid, name: it.title || "Pista de Drive", url: "", dur: undefined, blob: null, isDrive: true, driveId: it.id }));
+    }
+    if (!items.length) { setSearchMsg("⚠️ No hay pistas directas para guardar.", "var(--orange)"); return; }
+    await saveNamedList(level.title, items);
+    toggleFavPanel(true);
+    setSearchMsg("★ Carpeta \"" + level.title + "\" guardada en Favoritos.", "var(--green)");
+  };
 
   function renderSearchResults(results, q) {
+    lastSearchResults = results;
+    $("searchNavBar").style.display = "none";
     searchResults.innerHTML = "";
     const valid = results.filter((r) => r && typeof r.id === "string" && /^[A-Za-z0-9_-]{10,}$/.test(r.id));
     if (!valid.length) {
@@ -1417,7 +1767,7 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
       searchResults.style.display = "none";
       return;
     }
-    setSearchMsg("✔ " + valid.length + " carpeta(s) pública(s) encontradas. Algunas pueden no tener audio.", "var(--green)");
+    setSearchMsg("✔ " + valid.length + " carpeta(s) pública(s) encontradas. Tocá 📂 ABRIR para explorar o + CARGAR.", "var(--green)");
     searchResults.style.display = "block";
 
     valid.forEach((item) => {
@@ -1444,13 +1794,11 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
       btns.style.display = "flex";
       btns.style.gap = "4px";
 
-      const driveLink = document.createElement("a");
-      driveLink.className = "btn-open-drive";
-      driveLink.href = folderUrl;
-      driveLink.target = "_blank";
-      driveLink.rel = "noopener noreferrer";
-      driveLink.textContent = "DRIVE ↗";
-      driveLink.title = "Abrir la carpeta en Google Drive";
+      const openBtn = document.createElement("button");
+      openBtn.className = "btn-open-drive";
+      openBtn.textContent = "📂 ABRIR";
+      openBtn.title = "Explorar subcarpetas y pistas";
+      openBtn.onclick = () => openDriveFolder(folderUrl, title);
 
       const addBtn = document.createElement("button");
       addBtn.className = "btn-add-result";
@@ -1471,7 +1819,7 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
             addBtn.textContent = "YA AGREGADA";
           } else {
             addBtn.textContent = "SIN AUDIO";
-            setSearchMsg("Esa carpeta no tiene archivos de audio visibles (puede tener partituras, PDFs u otros archivos).", "var(--orange)");
+            setSearchMsg("Esa carpeta no tiene archivos de audio directos; tocá 📂 ABRIR para explorar subcarpetas.", "var(--orange)");
           }
         } catch (e) {
           addBtn.textContent = "+ CARGAR";
@@ -1480,7 +1828,43 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
         }
       };
 
-      btns.append(driveLink, addBtn);
+      const favFolderBtn = document.createElement("button");
+      favFolderBtn.className = "btn-open-drive";
+      favFolderBtn.style.color = "#ffd24a";
+      favFolderBtn.style.borderColor = "#b58b18";
+      favFolderBtn.textContent = "★";
+      favFolderBtn.title = "Guardar carpeta en Favoritos";
+      favFolderBtn.onclick = async () => {
+        favFolderBtn.disabled = true; favFolderBtn.textContent = "…";
+        try {
+          const data = await callApi("resolve", { links: [folderUrl] }, 60000);
+          const listTracks = (data.tracks || []).map((it) => ({
+            id: ++uid, name: String(it.title || "Pista de Drive"), url: "", dur: undefined, blob: null, isDrive: true, driveId: it.id
+          }));
+          if (!listTracks.length) {
+            setSearchMsg("Esa carpeta no tiene audios directos para guardar.", "var(--orange)");
+            favFolderBtn.textContent = "★"; favFolderBtn.disabled = false;
+            return;
+          }
+          await saveNamedList(title.replace(/\s*\(\d+.*?\)\s*$/, ""), listTracks);
+          toggleFavPanel(true);
+          favFolderBtn.textContent = "✔";
+          setSearchMsg("★ Carpeta guardada en Favoritos (" + listTracks.length + " pistas).", "var(--green)");
+        } catch (e) {
+          favFolderBtn.textContent = "★"; favFolderBtn.disabled = false;
+          setSearchMsg(e.message, "#ff4a3d");
+        }
+      };
+
+      const driveLink = document.createElement("a");
+      driveLink.className = "btn-open-drive";
+      driveLink.href = folderUrl;
+      driveLink.target = "_blank";
+      driveLink.rel = "noopener noreferrer";
+      driveLink.textContent = "↗";
+      driveLink.title = "Abrir en Google Drive";
+
+      btns.append(openBtn, addBtn, favFolderBtn, driveLink);
       li.append(info, btns);
       searchResults.appendChild(li);
     });
@@ -1500,6 +1884,8 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
       return;
     }
     searchBusy = true;
+    folderStack = [];
+    $("searchNavBar").style.display = "none";
     $("driveSearchBtn").disabled = true;
     searchResults.style.display = "none";
     setSearchMsg('Buscando carpetas públicas de "' + q + '"... puede tardar unos segundos.', "#72a9ff");
@@ -1555,13 +1941,14 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
       li.textContent = "— La lista está vacía —";
       listEl.appendChild(li);
     }
+    const favSet = new Set(getFavTracks().map((ft) => ft.key));
     tracks.forEach((t, i) => {
       const li = document.createElement("li");
       li.className = "t" + (i === cur ? " act" : "");
       const m = document.createElement("button");
       m.className = "m";
       m.title = "Reproducir pista";
-      
+
       const nEl = document.createElement("span");
       nEl.className = "n";
       nEl.textContent = (i + 1) + ".";
@@ -1587,6 +1974,16 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
       m.appendChild(dEl);
       m.addEventListener("click", () => select(i, true));
 
+      const favStar = document.createElement("button");
+      const isFav = favSet.has(trackFavKey(t));
+      favStar.className = "fav-star" + (isFav ? " on" : "");
+      favStar.textContent = isFav ? "★" : "☆";
+      favStar.title = isFav ? "Quitar de Pistas Favoritas" : "Agregar a Pistas Favoritas";
+      favStar.addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggleTrackFav(t);
+      });
+
       const x = document.createElement("button");
       x.className = "x";
       x.textContent = "✕";
@@ -1596,7 +1993,7 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
         remove(i);
       });
 
-      li.append(m, x);
+      li.append(m, favStar, x);
       listEl.appendChild(li);
     });
 
@@ -1623,12 +2020,40 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
     el.style.animation = "";
   }
 
-  function select(i, autoplay) {
+  let hlsInstance = null;
+  let pendingResumePos = 0;
+
+  function loadHlsStream(url, autoplay) {
+    const attach = () => {
+      if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
+      if (window.Hls && window.Hls.isSupported()) {
+        hlsInstance = new window.Hls();
+        hlsInstance.loadSource(url);
+        hlsInstance.attachMedia(audioNet);
+        if (autoplay) hlsInstance.on(window.Hls.Events.MANIFEST_PARSED, () => play());
+      } else {
+        audioNet.src = url;
+        audioNet.load();
+        if (autoplay) play();
+      }
+    };
+    if (window.Hls) { attach(); return; }
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js";
+    s.onload = attach;
+    s.onerror = () => say("No se pudo cargar el reproductor HLS (.m3u8).");
+    document.head.appendChild(s);
+  }
+
+  function select(i, autoplay, resumePosSec = 0) {
     if (i < 0 || i >= tracks.length) return;
     cur = i;
+    pendingResumePos = resumePosSec > 0 ? resumePosSec : 0;
     store.set("cur", tracks[i].id);
+    if (!resumePosSec) store.set("curPos", 0);
 
     say("");
+    if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
     const track = tracks[i];
     let src = track.url;
     const want = track.isNet ? audioNet : audioMain;
@@ -1642,6 +2067,12 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
       $("kbps").textContent = "ENLACE DE RED";
       $("kbps").style.color = "#c9a3ff";
       audio.removeAttribute("crossorigin");
+      if (/\.m3u8(\?|$)/i.test(src) && !audioNet.canPlayType("application/vnd.apple.mpegurl")) {
+        setTitle();
+        render();
+        loadHlsStream(src, autoplay);
+        return;
+      }
     } else if (track.isDrive) {
       src = resolveStreamUrl(track.driveId);
       $("kbps").textContent = "STREAMING DRIVE";
@@ -1683,6 +2114,8 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
     tracks.forEach((t) => { if (t.blob && t.url) URL.revokeObjectURL(t.url); });
     DB.clear().catch(() => {});
     store.set("cur", null);
+    store.set("curPos", 0);
+    store.set("curListId", null);
     tracks = [];
     cur = -1;
     audio.pause();
@@ -1696,8 +2129,140 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
     $("kbps").textContent = "OFFLINE / G-DRIVE";
   }
 
-  /* ---------- Audio Engine & Visualizer ---------- */
-  let ctx = null, analyser = null, audioSource = null;
+  /* ---------- Audio Engine, 8-Band Biquad EQ & Visualizer ---------- */
+  const EQ_FREQS = [60, 170, 310, 600, 1000, 3000, 6000, 14000];
+  const EQ_LABELS = ["60", "170", "310", "600", "1K", "3K", "6K", "14K"];
+  const EQ_PRESETS = {
+    "PLANO": [0, 0, 0, 0, 0, 0, 0, 0],
+    "ROCK": [5, 4, 2, -1, -1, 2, 4, 5],
+    "POP": [-1, 2, 4, 5, 3, 0, -1, -1],
+    "BASS+": [8, 7, 4, 1, 0, 0, 0, 0],
+    "JAZZ": [3, 2, 0, 2, 3, 2, 1, 2],
+    "CLÁSICA": [4, 3, 1, 0, 0, 2, 3, 4],
+    "ELECTRO": [6, 5, 1, -2, 1, 3, 5, 6]
+  };
+  let eqEnabled = store.get("eqEnabled", true);
+  let eqPreset = store.get("eqPreset", "PLANO");
+  let eqGains = Array.isArray(store.get("eqGains", null)) && store.get("eqGains").length === 8
+    ? store.get("eqGains").map(Number)
+    : [...EQ_PRESETS["PLANO"]];
+
+  let ctx = null, analyser = null, audioSource = null, eqFilters = [];
+
+  function applyEqToFilters() {
+    eqFilters.forEach((f, i) => {
+      if (f && f.gain) f.gain.value = eqEnabled ? (eqGains[i] || 0) : 0;
+    });
+  }
+
+  function drawEqCurve() {
+    const c = $("eqCurve");
+    if (!c) return;
+    const g2 = c.getContext("2d");
+    const w = c.width, h = c.height;
+    g2.clearRect(0, 0, w, h);
+    g2.strokeStyle = "#163816";
+    g2.lineWidth = 1;
+    g2.beginPath();
+    g2.moveTo(0, h / 2);
+    g2.lineTo(w, h / 2);
+    g2.stroke();
+
+    g2.strokeStyle = eqEnabled ? "#00e000" : "#3a5a3a";
+    g2.lineWidth = 2;
+    g2.beginPath();
+    eqGains.forEach((db, i) => {
+      const val = eqEnabled ? db : 0;
+      const x = (i / (eqGains.length - 1)) * (w - 12) + 6;
+      const y = h / 2 - (val / 12) * (h / 2 - 4);
+      i === 0 ? g2.moveTo(x, y) : g2.lineTo(x, y);
+    });
+    g2.stroke();
+
+    eqGains.forEach((db, i) => {
+      const val = eqEnabled ? db : 0;
+      const x = (i / (eqGains.length - 1)) * (w - 12) + 6;
+      const y = h / 2 - (val / 12) * (h / 2 - 4);
+      g2.fillStyle = !eqEnabled ? "#3a5a3a" : (Math.abs(val) > 4 ? "#ff9d00" : "#00e000");
+      g2.beginPath(); g2.arc(x, y, 2.5, 0, Math.PI * 2); g2.fill();
+    });
+  }
+
+  function renderEqUi() {
+    const btn = $("eqEnableBtn");
+    btn.textContent = eqEnabled ? "● ON" : "○ OFF";
+    btn.classList.toggle("on", eqEnabled);
+    $("eqToggle").innerHTML = (eqEnabled ? `ECUALIZADOR (${eqPreset})` : "ECUALIZADOR (OFF)") + ' <span class="search-mark">🎚</span>';
+
+    const bandsEl = $("eqBands");
+    bandsEl.innerHTML = "";
+    EQ_LABELS.forEach((lbl, i) => {
+      const col = document.createElement("div"); col.className = "eq-band";
+      const dbEl = document.createElement("span"); dbEl.className = "eq-db";
+      const val = eqGains[i] || 0;
+      dbEl.textContent = (val > 0 ? "+" : "") + val;
+      dbEl.style.color = !eqEnabled ? "#4a5a4a" : (val > 4 ? "#ff9d00" : "#00e000");
+
+      const wrap = document.createElement("div"); wrap.className = "eq-slider-wrap";
+      const inp = document.createElement("input");
+      inp.type = "range"; inp.min = "-12"; inp.max = "12"; inp.step = "1"; inp.value = String(val);
+      inp.className = "eq-slider";
+      inp.oninput = (e) => {
+        eqGains[i] = Number(e.target.value);
+        eqPreset = "CUSTOM";
+        store.set("eqGains", eqGains);
+        store.set("eqPreset", eqPreset);
+        applyEqToFilters();
+        dbEl.textContent = (eqGains[i] > 0 ? "+" : "") + eqGains[i];
+        dbEl.style.color = !eqEnabled ? "#4a5a4a" : (eqGains[i] > 4 ? "#ff9d00" : "#00e000");
+        drawEqCurve();
+        renderEqPresets();
+        $("eqToggle").innerHTML = (eqEnabled ? `ECUALIZADOR (${eqPreset})` : "ECUALIZADOR (OFF)") + ' <span class="search-mark">🎚</span>';
+      };
+      wrap.appendChild(inp);
+      const fqEl = document.createElement("span"); fqEl.className = "eq-freq"; fqEl.textContent = lbl;
+      col.append(dbEl, wrap, fqEl);
+      bandsEl.appendChild(col);
+    });
+    renderEqPresets();
+    drawEqCurve();
+  }
+
+  function renderEqPresets() {
+    const pEl = $("eqPresets");
+    pEl.innerHTML = "";
+    Object.keys(EQ_PRESETS).forEach((name) => {
+      const b = document.createElement("button");
+      b.className = "eq-preset-btn" + (eqPreset === name ? " act" : "");
+      b.textContent = name;
+      b.onclick = () => {
+        eqGains = [...EQ_PRESETS[name]];
+        eqPreset = name;
+        store.set("eqGains", eqGains);
+        store.set("eqPreset", eqPreset);
+        applyEqToFilters();
+        renderEqUi();
+      };
+      pEl.appendChild(b);
+    });
+  }
+
+  const eqWin = $("eqWin"), eqToggle = $("eqToggle");
+  function toggleEqPanel(force) {
+    const open = force === undefined ? eqWin.classList.contains("collapsed") : force;
+    eqWin.classList.toggle("collapsed", !open);
+    eqToggle.classList.toggle("open", open);
+    eqToggle.setAttribute("aria-expanded", String(open));
+    $("eqMinBtn").textContent = open ? "−" : "+";
+    store.set("eqPanelOpen", open);
+  }
+  eqToggle.onclick = () => toggleEqPanel();
+  $("eqTitleBar").onclick = (e) => { if (e.target.tagName !== "BUTTON") toggleEqPanel(); };
+  $("eqMinBtn").onclick = (e) => { e.stopPropagation(); toggleEqPanel(); };
+  $("eqEnableBtn").onclick = () => { eqEnabled = !eqEnabled; store.set("eqEnabled", eqEnabled); applyEqToFilters(); renderEqUi(); };
+  $("eqResetBtn").onclick = () => { eqGains = [...EQ_PRESETS["PLANO"]]; eqPreset = "PLANO"; store.set("eqGains", eqGains); store.set("eqPreset", eqPreset); applyEqToFilters(); renderEqUi(); };
+  renderEqUi();
+
   function ensureCtx() {
     if (!ctx) {
       try {
@@ -1706,8 +2271,18 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
         analyser.fftSize = 128;
         analyser.smoothingTimeConstant = 0.75;
         audioSource = ctx.createMediaElementSource(audioMain);
-        audioSource.connect(analyser);
+        eqFilters = EQ_FREQS.map((freq, idx) => {
+          const f = ctx.createBiquadFilter();
+          f.type = idx === 0 ? "lowshelf" : (idx === EQ_FREQS.length - 1 ? "highshelf" : "peaking");
+          f.frequency.value = freq;
+          if (f.type === "peaking") f.Q.value = 1.2;
+          return f;
+        });
+        let node = audioSource;
+        eqFilters.forEach((f) => { node.connect(f); node = f; });
+        node.connect(analyser);
         analyser.connect(ctx.destination);
+        applyEqToFilters();
       } catch (e) {
         analyser = null;
       }
@@ -1797,10 +2372,23 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
   $("vol").oninput = (e) => { setVol(Number(e.target.value)); store.set("vol", audioMain.volume); };
   setVol(0.8);
 
+  $("mainMinBtn").onclick = () => {
+    const body = $("mainWinBody");
+    const min = body.classList.toggle("minimized");
+    $("mainMinBtn").textContent = min ? "+" : "_";
+  };
+  $("mainCloseBtn").onclick = () => { audio.pause(); audio.currentTime = 0; setState(); };
+
+  let lastSavedPosTime = 0;
   on("timeupdate", () => {
     $("time").textContent = fmt(audio.currentTime);
     $("seek").value = audio.currentTime;
     updateTotal();
+    const now = Date.now();
+    if (!audio.paused && now - lastSavedPosTime > 2000) {
+      lastSavedPosTime = now;
+      store.set("curPos", audio.currentTime || 0);
+    }
   });
 
   on("loadedmetadata", () => {
@@ -1808,6 +2396,10 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
     $("seek").max = isFinite(d) ? d : 0;
     $("seek").disabled = !isFinite(d);
     $("dur").textContent = fmt(d);
+    if (pendingResumePos > 0 && isFinite(d) && pendingResumePos < d) {
+      audio.currentTime = pendingResumePos;
+    }
+    pendingResumePos = 0;
     if (tracks[cur] && isFinite(d)) {
       tracks[cur].dur = d;
       persist(tracks[cur]);
@@ -1816,10 +2408,24 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
   });
 
   on("play", setState);
-  on("pause", setState);
+  on("pause", () => {
+    setState();
+    store.set("curPos", audio.currentTime || 0);
+  });
+  addEventListener("beforeunload", () => {
+    if (cur >= 0) store.set("curPos", audio.currentTime || 0);
+  });
   on("ended", () => {
     if (repeat && tracks.length === 1) { audio.currentTime = 0; audio.play(); return; }
-    if (!repeat && !shuffle && cur === tracks.length - 1) { setState(); return; }
+    if (!repeat && !shuffle && cur === tracks.length - 1) {
+      const nextList = getNextSavedList();
+      if (nextList) {
+        loadFav(nextList, false, true);
+        return;
+      }
+      setState();
+      return;
+    }
     next();
   });
 
@@ -2037,6 +2643,8 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
     $("searchMinBtn").textContent = "−";
   }
 
+  if (store.get("eqPanelOpen", false)) toggleEqPanel(true);
+
   if (store.get("favPanelOpen", false)) toggleFavPanel(true);
 
   if (store.get("netPanelOpen", false)) {
@@ -2080,9 +2688,10 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
     }
     if (!tracks.length) return;
     const savedId = store.get("cur", null);
+    const savedPos = Number(store.get("curPos", 0)) || 0;
     const idx = Math.max(0, tracks.findIndex((t) => t.id === savedId));
     render();
-    select(idx, false);
+    select(idx, false, savedPos);
   }).catch(() => {});
 })();
 </script>

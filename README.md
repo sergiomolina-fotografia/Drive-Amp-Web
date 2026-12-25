@@ -1,39 +1,36 @@
-# Drive Amp
+# ⚡ Drive-Amp Web
 
-Reproductor web con estética de Winamp clásico que toca música desde **enlaces públicos de Google Drive** (archivo o carpeta) y busca carpetas públicas de Drive.
+Reproductor web con estética clásica de **Winamp** para reproducir música desde **carpetas y archivos públicos de Google Drive**, **enlaces directos HTTP/HTTPS (incluyendo HLS `.m3u8`, M3U y PLS)** y **archivos/carpetas locales** del dispositivo, adaptado tanto para escritorio/móvil como para pantallas de **estéreo / Head Unit** en modo horizontal.
 
-Hecho con [Floot](https://floot.com). Versión publicada: https://driveamp.floot.app
+---
 
-## Qué hace
+## 🚀 Características Principales
 
-- Pegás uno o varios enlaces públicos de Drive (archivo de audio o carpeta) y arma la lista de reproducción.
-- Controles: anterior, play, pausa, stop, siguiente, aleatorio, repetir, posición y volumen.
-- Barra de búsqueda al pie: busca carpetas públicas de Drive por tema; cada resultado se puede cargar a la lista o abrir en Drive.
+1. **Estética Clásica Winamp (`index.html`):**
+   - Ventana principal con botones funcionales de minimizar (`_`) y detener (`✕`), reloj digital LED, marquesina animada y **Visualizador de Audio en Tiempo Real (Web Audio API)** con 6 modos (`BARRAS`, `ONDA`, `ESPEJO`, `RADIAL`, `PUNTOS`, `APAGADO`).
+   - Modo adaptable automático para pantallas apaisadas de **estéreo de auto**.
 
-## Estructura
+2. **Ecualizador Gráfico de 8 Bandas en Tiempo Real (`ECUALIZADOR 🎚`):**
+   - Cadena de 8 filtros digitales `BiquadFilterNode` en Web Audio (`60Hz`, `170Hz`, `310Hz`, `600Hz`, `1K`, `3K`, `6K`, `14K`) con rango de `-12 dB` a `+12 dB`.
+   - Curva de respuesta en frecuencia en vivo y **7 presets incluidos**: `PLANO`, `ROCK`, `POP`, `BASS+`, `JAZZ`, `CLÁSICA` y `ELECTRO`.
 
-```
-pages/_index.tsx              Página única: reproductor, lista, carga de enlaces y búsqueda
-pages/_index.module.css       Estilos Winamp (ventanas biseladas, LCD verde)
-pages/_index.pageLayout.tsx   Layout vacío
-endpoints/drive/resolve_POST  Convierte enlaces de Drive (archivo/carpeta) en pistas
-endpoints/drive/stream_GET    Pasa el audio de Drive por el servidor (Drive bloquea el uso directo desde otras webs)
-endpoints/drive/search_POST   Busca carpetas públicas de Drive (búsqueda web con IA de Floot)
-components/Input, Textarea    Los dos componentes del kit de Floot que usa la página
-base.css                      Colores, fuentes y variables del tema
-dependencies.json             Dependencias resueltas del proyecto
-```
+3. **Motor Autónomo de Google Drive (`api/search.js`, `api/resolve.js`, `api/stream.js`):**
+   - Funciona **sin depender de Floot ni requerir `GOOGLE_API_KEY` obligatoria** (usa `embeddedfolderview` + búsqueda multicanal en Brave, Bing y Google, además de la API oficial si hay clave configurada).
+   - **`BUSCAR DRIVE 🔍`:** Busca carpetas públicas, muestra cantidad de pistas/subcarpetas, permite **explorar subcarpetas (`📂 ABRIR` + `⬅ VOLVER`)**, cargar pistas (`+ CARGAR`) o guardarlas directamente en Favoritos (`★`).
+   - **`ABRIR DRIVE ✔`:** Resuelve enlaces de archivos o carpetas públicas de Google Drive.
+   - **`ABRIR RED 🔗`:** Reproducción de enlaces HTTP/HTTPS, listas `.m3u`/`.pls` y streams **HLS (`.m3u8`)** mediante `hls.js`.
 
-## Importante: es código de Floot
+4. **Favoritos Permanentes, Escaneo Local y Reanudación Exacta:**
+   - **`FAVORITOS ★` y `ESCANEAR 📂★`:** Permite guardar listas completas (Drive, Red y archivos/carpetas locales en `IndexedDB`) y **Pistas Favoritas (`☆`/`★`)** individuales.
+   - **Avance Continuo entre Listas:** Al terminar la última pista de la lista activa, pasa automáticamente a la siguiente lista guardada en Favoritos.
+   - **Reanudación de Posición:** Recuerda la lista, la pista y el segundo exacto al recargar o cerrar el navegador.
 
-Subirlo a GitHub sirve como respaldo y control de versiones, pero **no corre tal cual** en GitHub Pages ni en otro hosting:
+---
 
-- Los `endpoints/` son funciones de servidor con el formato de Floot (`handle(request)` + `.schema.ts`). Fuera de Floot necesitás un backend propio (Node, Vercel, Cloudflare Workers, etc.).
-- `search_POST.ts` usa `@floot/ai`, que solo existe dentro de Floot y se cobra con créditos de Floot. Para otro entorno hay que cambiarlo por una API propia con búsqueda web.
-- Faltan los demás archivos base que Floot agrega a cada proyecto (resto de componentes, `helpers/`, etc.); acá solo están los de esta app y los dos componentes que importa.
+## 📁 Estructura del Proyecto
 
-## Cómo funciona la lectura de Drive
-
-- Para carpetas se lee la vista pública `drive.google.com/embeddedfolderview?id=...` y se filtran los archivos de audio por extensión.
-- El audio se reproduce desde `/_api/drive/stream?id=...`, que descarga desde `drive.usercontent.google.com`.
-- Todo requiere que el archivo o carpeta esté compartido como **"Cualquier persona con el enlace"**.
+- `index.html` — Reproductor web completo (UI Winamp, Web Audio EQ/Visualizador, IndexedDB y paneles).
+- `api/search.js` — Búsqueda autónoma de carpetas públicas de Drive.
+- `api/resolve.js` — Resolución y exploración de carpetas/archivos de Drive (con fallback autónomo sin API Key).
+- `api/stream.js` — Proxy Edge Runtime para streaming directo de audio desde Google Drive con soporte CORS.
+- `vercel.json` — Configuración de rutas `/_api/drive/*` y headers CORS.

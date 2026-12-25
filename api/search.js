@@ -1,44 +1,89 @@
-// api/search.js — busca carpetas públicas de Drive por nombre
+// api/search.js — busca carpetas públicas de Drive por nombre (CSE + Brave + Bing + Google + embeddedfolderview)
 export const config = { maxDuration: 30 };
 
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
-const FOLDER_RE = /drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([A-Za-z0-9_-]{10,})/;
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+const FOLDER_RE = /drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([A-Za-z0-9_-]{15,})/;
+const AUDIO_EXT = /\.(mp3|m4a|wav|flac|ogg|oga|opus|aac|weba|wma)$/i;
 
-async function folderTitle(id) {
+function decodeHtml(raw) {
+  return String(raw || '')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;|&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+async function fetchText(url, timeoutMs = 6000) {
   try {
-    const r = await fetch(`https://drive.google.com/embeddedfolderview?id=${encodeURIComponent(id)}`, {
-      headers: { 'User-Agent': UA, 'Accept-Language': 'es,en;q=0.8' },
-      signal: AbortSignal.timeout(5000),
+    const r = await fetch(url, {
+      headers: { 'User-Agent': UA, 'Accept-Language': 'es-AR,es;q=0.9,en;q=0.8' },
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!r.ok) return null;
-    const html = await r.text();
-    const m = html.match(/<title>([\s\S]*?)<\/title>/i);
-    const t = m && m[1].replace(/\s+/g, ' ').trim();
-    if (!t || /^(google drive|iniciar|sign in)/i.test(t)) return null;
-    return t;
-  } catch (e) { return null; }
+    return await r.text();
+  } catch {
+    return null;
+  }
+}
+
+function extractIdsFromHtml(html, outSet) {
+  if (!html) return;
+  let decoded = html;
+  try { decoded = decodeURIComponent(html); } catch {}
+  for (const m of decoded.matchAll(new RegExp(FOLDER_RE.source, 'g'))) {
+    if (m[1] && m[1].length >= 15) outSet.add(m[1]);
+  }
+}
+
+async function inspectFolder(id) {
+  const html = await fetchText(`https://drive.google.com/embeddedfolderview?id=${encodeURIComponent(id)}#list`, 6000);
+  if (!html) return null;
+  const m = html.match(/<title>([\s\S]*?)<\/title>/i);
+  const title = m ? decodeHtml(m[1]).replace(/\s*[-–|]\s*Google\s+Drive\s*$/i, '').trim() : '';
+  if (!title || /^(google drive|iniciar sesi|sign in)/i.test(title)) return null;
+
+  const parts = html.split('<div class="flip-entry"');
+  let audioCount = 0;
+  let subFolderCount = 0;
+  for (let i = 1; i < parts.length; i++) {
+    const chunk = parts[i];
+    const href = (chunk.match(/<a\s+href="([^"]+)"/) || [])[1] || '';
+    const entryTitle = decodeHtml((chunk.match(/<div class="flip-entry-title">([\s\S]*?)<\/div>/) || [])[1] || '');
+    const isFolder = href.includes('/drive/folders/') || chunk.includes('drive-sprite-folder') || chunk.includes('aria-label="Folder"');
+    if (isFolder) subFolderCount++;
+    else if (chunk.includes('type/audio/') || AUDIO_EXT.test(entryTitle)) audioCount++;
+  }
+
+  const suffix = audioCount > 0 && subFolderCount > 0
+    ? ` (${audioCount} pistas, ${subFolderCount} carpetas)`
+    : audioCount > 0
+      ? ` (${audioCount} pistas)`
+      : subFolderCount > 0
+        ? ` (${subFolderCount} carpetas)`
+        : '';
+
+  return {
+    id,
+    title: `${title}${suffix}`,
+    url: `https://drive.google.com/drive/folders/${id}`,
+    score: audioCount * 10 + subFolderCount,
+    hasMusic: audioCount > 0 || subFolderCount > 0,
+  };
 }
 
 async function viaCse(q, key, cx) {
   const url = 'https://www.googleapis.com/customsearch/v1?num=10'
     + '&q=' + encodeURIComponent('site:drive.google.com/drive/folders ' + q)
     + '&key=' + encodeURIComponent(key) + '&cx=' + encodeURIComponent(cx);
-  const r = await fetch(url);
+  const r = await fetch(url, { signal: AbortSignal.timeout(6000) });
   const d = await r.json();
   if (!r.ok) throw new Error((d.error && d.error.message) || 'Error de Custom Search');
   return (d.items || []).map((i) => (i.link.match(FOLDER_RE) || [])[1]).filter(Boolean);
-}
-
-async function viaScrape(q) {
-  const url = 'https://www.google.com/search?num=30&hl=es'
-    + '&q=' + encodeURIComponent('site:drive.google.com/drive/folders ' + q);
-  const r = await fetch(url, { headers: { 'User-Agent': UA, 'Accept-Language': 'es,en;q=0.8' } });
-  const html = await r.text();
-  const ids = [];
-  for (const m of html.matchAll(new RegExp(FOLDER_RE.source, 'g'))) {
-    if (!ids.includes(m[1])) ids.push(m[1]);
-  }
-  return ids;
 }
 
 export default async function handler(req, res) {
@@ -49,7 +94,7 @@ export default async function handler(req, res) {
   let q = req.query.q || req.query.query;
   if (!q && req.body) {
     let b = req.body;
-    if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) {} }
+    if (typeof b === 'string') { try { b = JSON.parse(b); } catch {} }
     if (b) q = b.query || (b.json && b.json.query);
   }
   q = String(q || '').trim();
@@ -57,28 +102,36 @@ export default async function handler(req, res) {
 
   const key = process.env.GOOGLE_API_KEY;
   const cx = process.env.GOOGLE_CSE_ID;
-
-  let ids = [];
+  const ids = new Set();
   const notes = [];
+
+  const qAudio = encodeURIComponent(`site:drive.google.com/drive/folders ${q} mp3 OR audio OR music`);
+  const qPlain = encodeURIComponent(`site:drive.google.com/drive/folders ${q}`);
+
+  const jobs = [
+    fetchText(`https://search.brave.com/search?q=${qAudio}`, 7000).then((h) => extractIdsFromHtml(h, ids)),
+    fetchText(`https://search.brave.com/search?q=${qPlain}`, 7000).then((h) => extractIdsFromHtml(h, ids)),
+    fetchText(`https://www.bing.com/search?q=${qPlain}&count=25`, 6000).then((h) => extractIdsFromHtml(h, ids)),
+    fetchText(`https://www.google.com/search?num=25&hl=es&q=${qPlain}`, 6000).then((h) => extractIdsFromHtml(h, ids)),
+  ];
+
   if (key && cx) {
-    try { ids = await viaCse(q, key, cx); } catch (e) { notes.push('CSE: ' + e.message); }
-  }
-  if (ids.length < 3) {
-    try {
-      for (const id of await viaScrape(q)) if (!ids.includes(id)) ids.push(id);
-    } catch (e) { notes.push('Scrape: ' + e.message); }
+    jobs.push(
+      viaCse(q, key, cx)
+        .then((list) => list.forEach((id) => ids.add(id)))
+        .catch((e) => notes.push('CSE: ' + e.message))
+    );
   }
 
-  if (!ids.length) {
+  await Promise.allSettled(jobs);
+
+  if (!ids.size) {
     return res.status(200).json({ results: [], notes: notes.length ? notes : ['Sin resultados.'] });
   }
 
-  const results = await Promise.all(
-    ids.slice(0, 12).map(async (id) => ({
-      id,
-      title: (await folderTitle(id)) || 'Carpeta de Drive',
-      url: `https://drive.google.com/drive/folders/${id}`,
-    }))
-  );
-  return res.status(200).json({ results });
+  const inspected = (await Promise.all([...ids].slice(0, 14).map(inspectFolder))).filter(Boolean);
+  inspected.sort((a, b) => (b.hasMusic - a.hasMusic) || (b.score - a.score));
+
+  const results = inspected.map(({ id, title, url }) => ({ id, title, url }));
+  return res.status(200).json({ results, notes });
 }
