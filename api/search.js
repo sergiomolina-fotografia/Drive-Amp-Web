@@ -86,6 +86,31 @@ async function viaCse(q, key, cx) {
   return (d.items || []).map((i) => (i.link.match(FOLDER_RE) || [])[1]).filter(Boolean);
 }
 
+async function viaSerper(q, key) {
+  const r = await fetch('https://google.serper.dev/search', {
+    method: 'POST',
+    headers: { 'X-API-KEY': key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ q: `site:drive.google.com/drive/folders ${q}`, num: 20, hl: 'es' }),
+    signal: AbortSignal.timeout(7000),
+  });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.message || `Serper HTTP ${r.status}`);
+  return (d.organic || []).map((i) => (String(i.link || '').match(FOLDER_RE) || [])[1]).filter(Boolean);
+}
+
+async function viaBraveApi(q, key) {
+  const url = 'https://api.search.brave.com/res/v1/web/search?count=20&q='
+    + encodeURIComponent(`site:drive.google.com/drive/folders ${q}`);
+  const r = await fetch(url, {
+    headers: { 'X-Subscription-Token': key, 'Accept': 'application/json' },
+    signal: AbortSignal.timeout(7000),
+  });
+  const d = await r.json();
+  if (!r.ok) throw new Error((d.error && d.error.detail) || `Brave API HTTP ${r.status}`);
+  const list = (d.web && d.web.results) || [];
+  return list.map((i) => (String(i.url || '').match(FOLDER_RE) || [])[1]).filter(Boolean);
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -102,30 +127,39 @@ export default async function handler(req, res) {
 
   const key = process.env.GOOGLE_API_KEY;
   const cx = process.env.GOOGLE_CSE_ID;
+  const serperKey = process.env.SERPER_API_KEY;
+  const braveKey = process.env.BRAVE_SEARCH_API_KEY;
   const ids = new Set();
   const notes = [];
 
   const qAudio = encodeURIComponent(`site:drive.google.com/drive/folders ${q} mp3 OR audio OR music`);
   const qPlain = encodeURIComponent(`site:drive.google.com/drive/folders ${q}`);
 
-  const jobs = [
+  const jobs = [];
+  if (serperKey) {
+    jobs.push(viaSerper(q, serperKey).then((list) => list.forEach((id) => ids.add(id))).catch((e) => notes.push('Serper: ' + e.message)));
+  }
+  if (braveKey) {
+    jobs.push(viaBraveApi(q, braveKey).then((list) => list.forEach((id) => ids.add(id))).catch((e) => notes.push('BraveAPI: ' + e.message)));
+  }
+  if (key && cx) {
+    jobs.push(viaCse(q, key, cx).then((list) => list.forEach((id) => ids.add(id))).catch((e) => notes.push('CSE: ' + e.message)));
+  }
+
+  // Respaldo por scraping directo cuando no hay keys o devuelven pocos resultados
+  jobs.push(
     fetchText(`https://search.brave.com/search?q=${qAudio}`, 7000).then((h) => extractIdsFromHtml(h, ids)),
     fetchText(`https://search.brave.com/search?q=${qPlain}`, 7000).then((h) => extractIdsFromHtml(h, ids)),
     fetchText(`https://www.bing.com/search?q=${qPlain}&count=25`, 6000).then((h) => extractIdsFromHtml(h, ids)),
     fetchText(`https://www.google.com/search?num=25&hl=es&q=${qPlain}`, 6000).then((h) => extractIdsFromHtml(h, ids)),
-  ];
-
-  if (key && cx) {
-    jobs.push(
-      viaCse(q, key, cx)
-        .then((list) => list.forEach((id) => ids.add(id)))
-        .catch((e) => notes.push('CSE: ' + e.message))
-    );
-  }
+  );
 
   await Promise.allSettled(jobs);
 
   if (!ids.size) {
+    if (!serperKey && !braveKey && !(key && cx)) {
+      notes.push('Los buscadores bloquearon el scraping del servidor. Configurá SERPER_API_KEY, BRAVE_SEARCH_API_KEY o GOOGLE_API_KEY+GOOGLE_CSE_ID en Vercel.');
+    }
     return res.status(200).json({ results: [], notes: notes.length ? notes : ['Sin resultados.'] });
   }
 
