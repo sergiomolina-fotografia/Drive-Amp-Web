@@ -163,7 +163,11 @@ async function viaTavily(q, key) {
     signal: AbortSignal.timeout(9000),
   });
   const d = await r.json();
-  if (!r.ok) throw new Error(d.detail || d.error || `Tavily HTTP ${r.status}`);
+  if (!r.ok) {
+    const raw = d.detail || d.error || d;
+    const msg = typeof raw === 'string' ? raw : (raw.error || JSON.stringify(raw));
+    throw new Error(`${msg} (HTTP ${r.status})`);
+  }
   const found = [];
   for (const item of d.results || []) {
     const blob = `${item.url || ''} ${item.content || ''} ${item.title || ''}`;
