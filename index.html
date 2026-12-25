@@ -1757,13 +1757,14 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
     setSearchMsg("★ Carpeta \"" + level.title + "\" guardada en Favoritos.", "var(--green)");
   };
 
-  function renderSearchResults(results, q) {
+  function renderSearchResults(results, q, notes = []) {
     lastSearchResults = results;
     $("searchNavBar").style.display = "none";
     searchResults.innerHTML = "";
     const valid = results.filter((r) => r && typeof r.id === "string" && /^[A-Za-z0-9_-]{10,}$/.test(r.id));
     if (!valid.length) {
-      setSearchMsg('No se encontraron carpetas públicas para "' + q + '". Probá con otras palabras.', "var(--orange)");
+      const noteMsg = Array.isArray(notes) && notes.length ? (" (" + notes.join(" · ") + ")") : "";
+      setSearchMsg('No se encontraron carpetas públicas para "' + q + '".' + noteMsg, "var(--orange)");
       searchResults.style.display = "none";
       return;
     }
@@ -1891,7 +1892,7 @@ Los navegadores no pueden hablar los protocolos <b>smb://</b> (Samba) ni <b>UPnP
     setSearchMsg('Buscando carpetas públicas de "' + q + '"... puede tardar unos segundos.', "#72a9ff");
     try {
       const data = await callApi("search", { query: q }, 90000);
-      renderSearchResults(Array.isArray(data.results) ? data.results : [], q);
+      renderSearchResults(Array.isArray(data.results) ? data.results : [], q, data.notes);
     } catch (e) {
       searchResults.style.display = "none";
       setSearchMsg(e.message, "#ff4a3d");

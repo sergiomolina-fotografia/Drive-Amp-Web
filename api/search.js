@@ -125,10 +125,11 @@ export default async function handler(req, res) {
   q = String(q || '').trim();
   if (q.length < 2) return res.status(400).json({ error: 'Consulta muy corta.' });
 
-  const key = process.env.GOOGLE_API_KEY;
-  const cx = process.env.GOOGLE_CSE_ID;
-  const serperKey = process.env.SERPER_API_KEY;
-  const braveKey = process.env.BRAVE_SEARCH_API_KEY;
+  const cleanEnv = (v) => String(v || '').trim().replace(/^["']|["']$/g, '');
+  const key = cleanEnv(process.env.GOOGLE_API_KEY);
+  const cx = cleanEnv(process.env.GOOGLE_CSE_ID);
+  const serperKey = cleanEnv(process.env.SERPER_API_KEY);
+  const braveKey = cleanEnv(process.env.BRAVE_SEARCH_API_KEY);
   const ids = new Set();
   const notes = [];
 
