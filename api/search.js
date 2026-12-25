@@ -147,6 +147,33 @@ async function viaBraveApi(q, key) {
   return list.map((i) => (String(i.url || '').match(FOLDER_RE) || [])[1]).filter(Boolean);
 }
 
+async function viaTavily(q, key) {
+  const r = await fetch('https://api.tavily.com/search', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${key}`,
+    },
+    body: JSON.stringify({
+      query: `${q} drive folders`,
+      search_depth: 'basic',
+      max_results: 20,
+      include_domains: ['drive.google.com'],
+    }),
+    signal: AbortSignal.timeout(9000),
+  });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.detail || d.error || `Tavily HTTP ${r.status}`);
+  const found = [];
+  for (const item of d.results || []) {
+    const blob = `${item.url || ''} ${item.content || ''} ${item.title || ''}`;
+    for (const m of blob.matchAll(new RegExp(FOLDER_RE.source, 'g'))) {
+      if (m[1] && m[1].length >= 15) found.push(m[1]);
+    }
+  }
+  return found;
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -166,6 +193,7 @@ export default async function handler(req, res) {
   const cx = cleanEnv(process.env.GOOGLE_CSE_ID);
   const serperKey = cleanEnv(process.env.SERPER_API_KEY);
   const braveKey = cleanEnv(process.env.BRAVE_SEARCH_API_KEY);
+  const tavilyKey = cleanEnv(process.env.TAVILY_API_KEY);
   const ids = new Set();
   const notes = [];
 
@@ -173,6 +201,9 @@ export default async function handler(req, res) {
   const qPlain = encodeURIComponent(`site:drive.google.com/drive/folders ${q}`);
 
   const jobs = [];
+  if (tavilyKey) {
+    jobs.push(viaTavily(q, tavilyKey).then((list) => list.forEach((id) => ids.add(id))).catch((e) => notes.push('Tavily: ' + e.message)));
+  }
   if (serperKey) {
     jobs.push(viaSerper(q, serperKey).then((list) => list.forEach((id) => ids.add(id))).catch((e) => notes.push('Serper: ' + e.message)));
   }
@@ -194,8 +225,8 @@ export default async function handler(req, res) {
   await Promise.allSettled(jobs);
 
   if (!ids.size) {
-    if (!serperKey && !braveKey && !(key && cx)) {
-      notes.push('Los buscadores bloquearon el scraping del servidor. Configurá SERPER_API_KEY, BRAVE_SEARCH_API_KEY o GOOGLE_API_KEY+GOOGLE_CSE_ID en Vercel.');
+    if (!tavilyKey && !serperKey && !braveKey && !(key && cx)) {
+      notes.push('Los buscadores bloquearon el scraping del servidor. Configurá TAVILY_API_KEY, SERPER_API_KEY, BRAVE_SEARCH_API_KEY o GOOGLE_API_KEY+GOOGLE_CSE_ID en Vercel.');
     }
     return res.status(200).json({ results: [], notes: notes.length ? notes : ['Sin resultados.'] });
   }
