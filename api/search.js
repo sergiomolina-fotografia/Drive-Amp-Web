@@ -86,16 +86,52 @@ async function viaCse(q, key, cx) {
   return (d.items || []).map((i) => (i.link.match(FOLDER_RE) || [])[1]).filter(Boolean);
 }
 
-async function viaSerper(q, key) {
-  const r = await fetch('https://google.serper.dev/search', {
-    method: 'POST',
-    headers: { 'X-API-KEY': key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ q: `site:drive.google.com/drive/folders ${q}`, num: 20, hl: 'es' }),
-    signal: AbortSignal.timeout(7000),
-  });
-  const d = await r.json();
-  if (!r.ok) throw new Error(d.message || `Serper HTTP ${r.status}`);
-  return (d.organic || []).map((i) => (String(i.link || '').match(FOLDER_RE) || [])[1]).filter(Boolean);
+async function viaSerper(q, apiKey) {
+  const queries = [
+    `"drive.google.com/drive/folders" ${q}`,
+    `drive.google.com/drive/folders ${q}`,
+    `drive.google.com carpetas ${q} mp3`,
+  ];
+  let lastErr = null;
+  const found = [];
+
+  for (const queryText of queries) {
+    try {
+      const r = await fetch('https://google.serper.dev/search', {
+        method: 'POST',
+        headers: {
+          'X-API-KEY': apiKey,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          q: queryText,
+          gl: 'ar',
+          hl: 'es',
+          num: 20,
+        }),
+        signal: AbortSignal.timeout(7000),
+      });
+      const d = await r.json();
+      if (!r.ok) {
+        lastErr = new Error(d.message || d.error || `HTTP ${r.status}`);
+        // If free plan blocks this query pattern, try the next simpler query
+        if (/pattern|not allowed|free/i.test(lastErr.message)) continue;
+        throw lastErr;
+      }
+      for (const item of d.organic || []) {
+        const blob = `${item.link || ''} ${item.snippet || ''} ${item.title || ''}`;
+        for (const m of blob.matchAll(new RegExp(FOLDER_RE.source, 'g'))) {
+          if (m[1] && m[1].length >= 15) found.push(m[1]);
+        }
+      }
+      if (found.length) return found;
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+
+  if (!found.length && lastErr) throw lastErr;
+  return found;
 }
 
 async function viaBraveApi(q, key) {
